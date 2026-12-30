@@ -16,8 +16,8 @@
     names,CHOOSECOLS(sorted,1),
     rates,CHOOSECOLS(sorted,2),
     accountRules,CHOOSECOLS(sorted,3),
-    spacer,HSTACK("","","","","","","","",""),
-    DROP(REDUCE(spacer,months,LAMBDA(acc,m,
+    spacer,HSTACK("","","","","","","","","",""),
+    report,DROP(REDUCE(spacer,months,LAMBDA(acc,m,
         IF(ISREF(INDIRECT("'"&m&"'!A1")),
             LET(
                 raw,INDIRECT("'"&m&"'!A2:J10000"),
@@ -25,7 +25,7 @@
                 accountNos,LOWER(TRIM(SUBSTITUTE(CHOOSECOLS(raw,3)&"",CHAR(160)," "))),
                 headers,HSTACK(
                     CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
-                    "My Fee %","Adjustment","My Fee"
+                    "My Fee %","Adjustment","My Fee","Net Fees"
                 ),
                 ruleIndex,REDUCE(0*SEQUENCE(ROWS(cleaned)),SEQUENCE(ROWS(names)),LAMBDA(found,i,
                     LET(
@@ -49,19 +49,21 @@
                 gross,CHOOSECOLS(data,6),
                 myFee,IF(share="","",gross*share),
                 adjustment,IF(share="","",myFee-gross),
+                netFee,IF(share="","",myFee*40%),
                 totals,HSTACK(
                     "Total","","",
                     SUM(CHOOSECOLS(data,4)),
                     IFERROR(SUM(gross)/SUM(CHOOSECOLS(data,4)),""),
                     SUM(gross),"",
                     SUM(adjustment),
-                    SUM(myFee)
+                    SUM(myFee),
+                    SUM(netFee)
                 ),
                 VSTACK(
                     acc,
-                    HSTACK(m,"","","","","","","",""),
+                    HSTACK(m,"","","","","","","","",""),
                     headers,
-                    HSTACK(data,share,adjustment,myFee),
+                    HSTACK(data,share,adjustment,myFee,netFee),
                     spacer,
                     totals,
                     spacer
@@ -69,5 +71,18 @@
             ),
             acc
         )
-    )),1)
+    )),1),
+    monthTotals,FILTER(report,CHOOSECOLS(report,1)="Total",spacer),
+    quarterAUM,IFERROR(AVERAGE(CHOOSECOLS(monthTotals,4)),0),
+    quarterGross,SUM(CHOOSECOLS(monthTotals,6)),
+    quarterTotal,HSTACK(
+        "Quarter Total","","",
+        quarterAUM,
+        IFERROR(quarterGross/quarterAUM,""),
+        quarterGross,"",
+        SUM(CHOOSECOLS(monthTotals,8)),
+        SUM(CHOOSECOLS(monthTotals,9)),
+        SUM(CHOOSECOLS(monthTotals,10))
+    ),
+    VSTACK(report,quarterTotal)
 )
