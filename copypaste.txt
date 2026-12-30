@@ -1,88 +1,21 @@
 =LET(
+    data,$A$7#,
+    labels,CHOOSECOLS(data,1),
     q,--MID($E$2,2,1),
     y,--RIGHT($E$2,4),
     months,TEXT(DATE(y,SEQUENCE(3,1,q*3-2),1),"mm-yyyy"),
-    helperNames,LOWER(TRIM(SUBSTITUTE(Helper!C1:C10000&"",CHAR(160)," "))),
-    helperRates,IF(Helper!D1:D10000="",1,Helper!D1:D10000),
-    rules,FILTER(HSTACK(helperNames,helperRates),helperNames<>"",HSTACK("",1)),
-    ruleTypes,MAP(CHOOSECOLS(rules,1),LAMBDA(n,
-        SUM(--ISNUMBER(SEARCH(SEQUENCE(10,1,0),n)))>0
-    )),
-    sorted,SORTBY(
-        HSTACK(rules,ruleTypes),
-        ruleTypes,-1,
-        LEN(CHOOSECOLS(rules,1)),-1
-    ),
-    names,CHOOSECOLS(sorted,1),
-    rates,CHOOSECOLS(sorted,2),
-    accountRules,CHOOSECOLS(sorted,3),
-    spacer,HSTACK("","","","","","","","","",""),
-    report,DROP(REDUCE(spacer,months,LAMBDA(acc,m,
-        IF(ISREF(INDIRECT("'"&m&"'!A1")),
-            LET(
-                raw,INDIRECT("'"&m&"'!A2:J10000"),
-                cleaned,LOWER(TRIM(SUBSTITUTE(CHOOSECOLS(raw,1)&"",CHAR(160)," "))),
-                accountNos,LOWER(TRIM(SUBSTITUTE(CHOOSECOLS(raw,3)&"",CHAR(160)," "))),
-                headers,HSTACK(
-                    CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
-                    "My Fee %","Adjustment","My Fee","Net Fees"
-                ),
-                ruleIndex,REDUCE(0*SEQUENCE(ROWS(cleaned)),SEQUENCE(ROWS(names)),LAMBDA(found,i,
-                    LET(
-                        n,INDEX(names,i),
-                        isAccount,INDEX(accountRules,i),
-                        matched,IF(isAccount,accountNos=n,LEFT(cleaned,LEN(n))=n),
-                        IF(n="",found,
-                            IF((found=0)*matched,i,found)
-                        )
-                    )
-                )),
-                selected,FILTER(
-                    HSTACK(CHOOSECOLS(raw,1,2,3,5,6,10),ruleIndex),
-                    ruleIndex>0,
-                    HSTACK("No matching accounts","","","","","",0)
-                ),
-                data,CHOOSECOLS(selected,1,2,3,4,5,6),
-                share,MAP(CHOOSECOLS(selected,7),LAMBDA(i,
-                    IF(i=0,"",INDEX(rates,i))
-                )),
-                gross,CHOOSECOLS(data,6),
-                myFee,IF(share="","",gross*share),
-                adjustment,IF(share="","",myFee-gross),
-                netFee,IF(share="","",myFee*40%),
-                totals,HSTACK(
-                    "Total","","",
-                    SUM(CHOOSECOLS(data,4)),
-                    IFERROR(SUM(gross)/SUM(CHOOSECOLS(data,4)),""),
-                    SUM(gross),"",
-                    SUM(adjustment),
-                    SUM(myFee),
-                    SUM(netFee)
-                ),
-                VSTACK(
-                    acc,
-                    HSTACK(m,"","","","","","","","",""),
-                    headers,
-                    HSTACK(data,share,adjustment,myFee,netFee),
-                    spacer,
-                    totals,
-                    spacer
-                )
-            ),
-            acc
-        )
-    )),1),
-    monthTotals,FILTER(report,CHOOSECOLS(report,1)="Total",spacer),
-    quarterAUM,IFERROR(AVERAGE(CHOOSECOLS(monthTotals,4)),0),
-    quarterGross,SUM(CHOOSECOLS(monthTotals,6)),
-    quarterTotal,HSTACK(
-        "Quarter Total","","",
-        quarterAUM,
-        IFERROR(quarterGross/quarterAUM,""),
-        quarterGross,"",
-        SUM(CHOOSECOLS(monthTotals,8)),
-        SUM(CHOOSECOLS(monthTotals,9)),
-        SUM(CHOOSECOLS(monthTotals,10))
-    ),
-    VSTACK(report,quarterTotal)
+    monthStart,XMATCH(TRUE,ISNUMBER(XMATCH(labels,months)),0,-1),
+    monthEnd,XMATCH("Total",labels,0,-1),
+    quarterEnd,XMATCH("Quarter Total",labels,0,-1),
+    ids,TRIM(CHOOSECOLS(data,3)&""),
+    rowNums,SEQUENCE(ROWS(data)),
+    accountCount,IFERROR(ROWS(UNIQUE(FILTER(
+        ids,(rowNums>monthStart+1)*(rowNums<monthEnd)*(ids<>"")*(ids<>"0")
+    ))),0),
+    VSTACK(
+        accountCount,
+        INDEX(data,monthEnd,4),
+        INDEX(data,quarterEnd,9),
+        INDEX(data,quarterEnd,10)
+    )
 )
