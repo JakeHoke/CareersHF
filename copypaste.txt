@@ -1,21 +1,4 @@
-=LET(
-    data,$A$7#,
-    labels,CHOOSECOLS(data,1),
-    q,--MID($E$2,2,1),
-    y,--RIGHT($E$2,4),
-    months,TEXT(DATE(y,SEQUENCE(3,1,q*3-2),1),"mm-yyyy"),
-    monthStart,XMATCH(TRUE,ISNUMBER(XMATCH(labels,months)),0,-1),
-    monthEnd,XMATCH("Total",labels,0,-1),
-    quarterEnd,XMATCH("Quarter Total",labels,0,-1),
-    ids,TRIM(CHOOSECOLS(data,3)&""),
-    rowNums,SEQUENCE(ROWS(data)),
-    accountCount,IFERROR(ROWS(UNIQUE(FILTER(
-        ids,(rowNums>monthStart+1)*(rowNums<monthEnd)*(ids<>"")*(ids<>"0")
-    ))),0),
-    VSTACK(
-        accountCount,
-        INDEX(data,monthEnd,4),
-        INDEX(data,quarterEnd,9),
-        INDEX(data,quarterEnd,10)
-    )
-)
+for a in 012087-E20AEF-88609F 01CA73-B0A362-F8818E; do
+  echo "$a"
+  gcloud billing projects list --billing-account="$a"
+done
