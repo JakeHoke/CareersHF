@@ -10,9 +10,12 @@
                 raw,INDIRECT("'"&m&"'!A2:J10000"),
                 accounts,CHOOSECOLS(raw,1),
                 headers,CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
+                matches,MAP(accounts,LAMBDA(acct,
+                    SUM((wanted<>"")*(LEFT(acct,LEN(wanted))=wanted))>0
+                )),
                 filtered,FILTER(
                     CHOOSECOLS(raw,1,2,3,5,6,10),
-                    (accounts<>"")*ISNUMBER(XMATCH(accounts,wanted)),
+                    matches,
                     HSTACK("No matching accounts","","","","","")
                 ),
                 totals,HSTACK("Total","","",
