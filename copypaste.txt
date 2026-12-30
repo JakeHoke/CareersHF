@@ -2,34 +2,55 @@
     q,--MID($E$2,2,1),
     y,--RIGHT($E$2,4),
     months,TEXT(DATE(y,SEQUENCE(3,1,q*3-2),1),"mm-yyyy"),
-    wanted,FILTER(Helper!C1:C10000,Helper!C1:C10000<>"",""),
-    names,LOWER(TRIM(SUBSTITUTE(wanted,CHAR(160)," "))),
-    spacer,HSTACK("","","","","",""),
+    helperNames,LOWER(TRIM(SUBSTITUTE(Helper!C1:C10000,CHAR(160)," "))),
+    helperRates,IF(Helper!D1:D10000="",1,Helper!D1:D10000),
+    rules,FILTER(HSTACK(helperNames,helperRates),helperNames<>"",HSTACK("",1)),
+    sorted,SORTBY(rules,LEN(CHOOSECOLS(rules,1)),-1),
+    names,CHOOSECOLS(sorted,1),
+    rates,CHOOSECOLS(sorted,2),
+    spacer,HSTACK("","","","","","","","",""),
     DROP(REDUCE(spacer,months,LAMBDA(acc,m,
         IF(ISREF(INDIRECT("'"&m&"'!A1")),
             LET(
                 raw,INDIRECT("'"&m&"'!A2:J10000"),
                 accounts,CHOOSECOLS(raw,1),
                 cleaned,LOWER(TRIM(SUBSTITUTE(accounts,CHAR(160)," "))),
-                headers,CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
-                matches,REDUCE(FALSE,names,LAMBDA(found,n,
-                    IF(n="",found,
-                        (found+(LEFT(cleaned,LEN(n))=n))>0
+                headers,HSTACK(
+                    CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
+                    "My Fee %","Adjustment","My Fee"
+                ),
+                ruleIndex,REDUCE(0*SEQUENCE(ROWS(cleaned)),SEQUENCE(ROWS(names)),LAMBDA(found,i,
+                    LET(n,INDEX(names,i),
+                        IF(n="",found,
+                            IF((found=0)*(LEFT(cleaned,LEN(n))=n),i,found)
+                        )
                     )
                 )),
-                filtered,FILTER(
-                    CHOOSECOLS(raw,1,2,3,5,6,10),
-                    (cleaned<>"")*matches,
-                    HSTACK("No matching accounts","","","","","")
+                selected,FILTER(
+                    HSTACK(CHOOSECOLS(raw,1,2,3,5,6,10),ruleIndex),
+                    ruleIndex>0,
+                    HSTACK("No matching accounts","","","","","",0)
                 ),
-                totals,HSTACK("Total","","",
-                    BYCOL(CHOOSECOLS(filtered,4,5,6),LAMBDA(col,SUM(col)))
+                data,CHOOSECOLS(selected,1,2,3,4,5,6),
+                share,MAP(CHOOSECOLS(selected,7),LAMBDA(i,
+                    IF(i=0,"",INDEX(rates,i))
+                )),
+                gross,CHOOSECOLS(data,6),
+                myFee,IF(share="","",gross*share),
+                adjustment,IF(share="","",myFee-gross),
+                totals,HSTACK(
+                    "Total","","",
+                    SUM(CHOOSECOLS(data,4)),
+                    IFERROR(SUM(gross)/SUM(CHOOSECOLS(data,4)),""),
+                    SUM(gross),"",
+                    SUM(adjustment),
+                    SUM(myFee)
                 ),
                 VSTACK(
                     acc,
-                    HSTACK(m,"","","","",""),
+                    HSTACK(m,"","","","","","","",""),
                     headers,
-                    filtered,
+                    HSTACK(data,share,adjustment,myFee),
                     spacer,
                     totals,
                     spacer
