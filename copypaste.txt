@@ -2,20 +2,24 @@
     q,--MID($E$2,2,1),
     y,--RIGHT($E$2,4),
     months,TEXT(DATE(y,SEQUENCE(3,1,q*3-2),1),"mm-yyyy"),
-    wanted,FILTER(Helper!C:C,Helper!C:C<>"",""),
+    wanted,FILTER(Helper!C1:C10000,Helper!C1:C10000<>"",""),
+    names,LOWER(TRIM(SUBSTITUTE(wanted,CHAR(160)," "))),
     spacer,HSTACK("","","","","",""),
     DROP(REDUCE(spacer,months,LAMBDA(acc,m,
         IF(ISREF(INDIRECT("'"&m&"'!A1")),
             LET(
                 raw,INDIRECT("'"&m&"'!A2:J10000"),
                 accounts,CHOOSECOLS(raw,1),
+                cleaned,LOWER(TRIM(SUBSTITUTE(accounts,CHAR(160)," "))),
                 headers,CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
-                matches,MAP(accounts,LAMBDA(acct,
-                    SUM((wanted<>"")*(LEFT(acct,LEN(wanted))=wanted))>0
+                matches,REDUCE(FALSE,names,LAMBDA(found,n,
+                    IF(n="",found,
+                        (found+(LEFT(cleaned,LEN(n))=n))>0
+                    )
                 )),
                 filtered,FILTER(
                     CHOOSECOLS(raw,1,2,3,5,6,10),
-                    matches,
+                    (cleaned<>"")*matches,
                     HSTACK("No matching accounts","","","","","")
                 ),
                 totals,HSTACK("Total","","",
