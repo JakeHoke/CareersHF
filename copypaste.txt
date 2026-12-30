@@ -1,4 +1,4 @@
-for a in 012087-E20AEF-88609F 01CA73-B0A362-F8818E; do
-  echo "$a"
-  gcloud billing projects list --billing-account="$a"
+for p in fakenewsprank-44553 fakenewsprank; do
+  gcloud billing projects link "$p" --billing-account=011F9E-5C2860-414358 || break
+  gcloud billing projects describe "$p"
 done
