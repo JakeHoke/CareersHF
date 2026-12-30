@@ -1,1 +1,11 @@
-javascript:(()=>{const acctNum=document.querySelector('[data-testid="account-type-banner--banner-line"]').innerText.replace(/\D/g,'');fetch("https://digital.fidelity.com/ftgw/digital/portfolio/api/graphql?ref_at=portsum",{method:"POST",credentials:"include",headers:{"accept":"*/*","content-type":"application/json","apollographql-client-version":"0.0.0"},body:JSON.stringify({operationName:"BalanceHistory",variables:{range:"1M",acctList:[{acctNum,acctType:"Brokerage"}]},query:`query BalanceHistory($range: String, $acctList: [AccountInput]) { balanceHistory(range: $range, acctList: $acctList) { balHistoryDetail { balances { date value } } } }`})}).then(r=>r.json()).then(j=>{const b=j.data.balanceHistory.balHistoryDetail.balances;const csv=["date,value",...b.map(x=>`${x.date},${x.value}`)].join("\n");const blob=new Blob([csv],{type:"text/csv"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`fidelity_${acctNum}_1M.csv`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);})();})();
+=LET(
+    q,--MID($E$2,2,1),
+    y,--RIGHT($E$2,4),
+    months,TEXT(DATE(y,SEQUENCE(3,1,q*3-2),1),"mm-yyyy"),
+    data,DROP(REDUCE("",months,LAMBDA(a,m,
+        VSTACK(a,IFERROR(INDIRECT("'"&m&"'!A2:Z10000"),""))
+    )),1),
+    accounts,CHOOSECOLS(data,1),
+    wanted,FILTER($AA$2:$AA$100,$AA$2:$AA$100<>"",""),
+    FILTER(data,(accounts<>"")*ISNUMBER(XMATCH(accounts,wanted)),"No matching accounts")
+)
