@@ -2,27 +2,38 @@
     q,--MID($E$2,2,1),
     y,--RIGHT($E$2,4),
     months,TEXT(DATE(y,SEQUENCE(3,1,q*3-2),1),"mm-yyyy"),
-    helperNames,LOWER(TRIM(SUBSTITUTE(Helper!C1:C10000,CHAR(160)," "))),
+    helperNames,LOWER(TRIM(SUBSTITUTE(Helper!C1:C10000&"",CHAR(160)," "))),
     helperRates,IF(Helper!D1:D10000="",1,Helper!D1:D10000),
     rules,FILTER(HSTACK(helperNames,helperRates),helperNames<>"",HSTACK("",1)),
-    sorted,SORTBY(rules,LEN(CHOOSECOLS(rules,1)),-1),
+    ruleTypes,MAP(CHOOSECOLS(rules,1),LAMBDA(n,
+        SUM(--ISNUMBER(SEARCH(SEQUENCE(10,1,0),n)))>0
+    )),
+    sorted,SORTBY(
+        HSTACK(rules,ruleTypes),
+        ruleTypes,-1,
+        LEN(CHOOSECOLS(rules,1)),-1
+    ),
     names,CHOOSECOLS(sorted,1),
     rates,CHOOSECOLS(sorted,2),
+    accountRules,CHOOSECOLS(sorted,3),
     spacer,HSTACK("","","","","","","","",""),
     DROP(REDUCE(spacer,months,LAMBDA(acc,m,
         IF(ISREF(INDIRECT("'"&m&"'!A1")),
             LET(
                 raw,INDIRECT("'"&m&"'!A2:J10000"),
-                accounts,CHOOSECOLS(raw,1),
-                cleaned,LOWER(TRIM(SUBSTITUTE(accounts,CHAR(160)," "))),
+                cleaned,LOWER(TRIM(SUBSTITUTE(CHOOSECOLS(raw,1)&"",CHAR(160)," "))),
+                accountNos,LOWER(TRIM(SUBSTITUTE(CHOOSECOLS(raw,3)&"",CHAR(160)," "))),
                 headers,HSTACK(
                     CHOOSECOLS(INDIRECT("'"&m&"'!A1:J1"),1,2,3,5,6,10),
                     "My Fee %","Adjustment","My Fee"
                 ),
                 ruleIndex,REDUCE(0*SEQUENCE(ROWS(cleaned)),SEQUENCE(ROWS(names)),LAMBDA(found,i,
-                    LET(n,INDEX(names,i),
+                    LET(
+                        n,INDEX(names,i),
+                        isAccount,INDEX(accountRules,i),
+                        matched,IF(isAccount,accountNos=n,LEFT(cleaned,LEN(n))=n),
                         IF(n="",found,
-                            IF((found=0)*(LEFT(cleaned,LEN(n))=n),i,found)
+                            IF((found=0)*matched,i,found)
                         )
                     )
                 )),
